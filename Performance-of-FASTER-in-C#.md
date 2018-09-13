@@ -31,7 +31,7 @@ FASTER.benchmark.exe -b 1 -t 2 -n 1 -r 0
 
 # Results for the large dataset
 
-## 0% Reads
+## 0% Reads (or 100% Updates)
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads.png]]
 
