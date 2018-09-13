@@ -39,7 +39,7 @@ Same graph in log scale:
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads-logscale.png]]
 
-FASTER uses paged allocation, latch-free data structures, and in-place updates (in the mutable region of the log), which combine to provide over two orders of magnitude better performance. Note that there isn't significant contention per key in this workload, because of its uniform nature (our paper covers the Zipf distribution). With 8-byte values, since record-level concurrency in the mutable region is handed off to the user in FASTER, we can avoid locking the value during a blind update. Note that in general, with ConcurrentDictionary, when we use all cores in the system, throughput drops slightly because additional cores that were previously being used for garbage collection are no longer available for free. FASTER does not incur GC (when you use value types), because of its paged design.
+FASTER uses paged allocation, latch-free data structures, and in-place updates (in the mutable region of the log), which combine to provide over two orders of magnitude better performance with linear scalability. Note that there isn't significant contention per key in this workload, because of its uniform nature (our paper covers the Zipf distribution). With 8-byte values, since record-level concurrency in the mutable region is handed off to the user in FASTER, we can avoid locking the value during a blind update. Note that in general, with ConcurrentDictionary, when we use all cores in the system, throughput drops slightly because additional cores that were previously being used for garbage collection are no longer available for free. FASTER does not incur GC (when you use value types), because of its paged design.
 
 ## 50% Reads
 
@@ -54,10 +54,6 @@ Same graph in log scale:
 
 Interestingly, we found that with 90% reads, at 72 threads, the performance of FASTER was 139M ops/sec, while ConcurrentDictionary achieved 1.32M ops/sec. At 95% reads, FASTER gets 137M ops/sec, whereas ConcurrentDictionary achieved 3.62M ops/sec. This shows that with even a small fraction of updates, FASTER becomes a good option to consider if it fits your usage scenario. With a very high read fraction of 99%, ConcurrentDictionary gets 14.87M ops/sec, while FASTER achieves 139M ops/sec. As expected, with very few updates, ConcurrentDictionary starts doing better as it avoids the overheads and contention related to updates.
 
-The figure below shows the data from above, for 72 threads, with percentage of reads on the x-axis. We see that with very high read percentages, the performance of the two systems converges as expected.
-
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-readpercent.png]]
-
 ## 100% Reads
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads.png]]
@@ -66,7 +62,14 @@ Same graph in log scale:
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads-logscale.png]]
 
-The figures speak for themselves: when updates are involved in your workload, FASTER can scale close to linearly with the number of threads, with orders-of-magnitude better performance. For a read-only workload, you don't get any benefit from FASTER, which is expected: there are no concurrency bottlenecks in such a workload, and there are no writes to memory. Both systems are limited by the number of read cache misses and give similar performance. Note that some public evaluations have reported that FASTER is around 4 times better for a read-only workload: we attribute that result to the use of the default key equality comparer in those experiments, which used a more expensive object-based hash code and equality comparison. For a read-only workload, both systems are limited by the number of read cache misses and give very similar performance as expected.
+For a read-only workload, you don't get any benefit from FASTER, which is expected: there are no concurrency bottlenecks in such a workload, and there are no writes to memory. Both systems are limited by the number of read cache misses and give similar performance. Note that some public evaluations have reported that FASTER is around 4 times better for a read-only workload: we attribute that result to the use of the default key equality comparer in those experiments, which used a more expensive object-based hash code and equality comparison. For a read-only workload, both systems are limited by the number of read cache misses and give very similar performance as expected.
+
+## Increasing Read Percentage
+
+The figure below shows the data from above, for 72 threads, with the percentage of reads on the x-axis. When a non-trivial fraction of updates are involved in your workload, FASTER provides orders-of-magnitude better performance. With very high read percentages above 90%, the performance of the two systems begins to converge as expected.
+
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-readpercent.png]]
+
 
 
 # Results for the small dataset
