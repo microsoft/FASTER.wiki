@@ -54,6 +54,9 @@ Same graph in log scale:
 
 Interestingly, we found that with 90% reads, at 72 threads, the performance of FASTER was 139M ops/sec, while ConcurrentDictionary achieved 1.32M ops/sec. At 95% reads, FASTER gets 137M ops/sec, whereas ConcurrentDictionary achieved 3.62M ops/sec. This shows that with even a small fraction of updates, FASTER becomes a good option to consider if it fits your usage scenario. With a very high read fraction of 99%, ConcurrentDictionary gets 14.87M ops/sec, while FASTER achieves 139M ops/sec. As expected, with very few updates, ConcurrentDictionary starts doing better as it avoids the overheads and contention related to updates.
 
+The figure below shows the data from above, for 72 threads, with percentage of reads on the x-axis. We see that with very high read percentages, the performance of the two systems converges as expected.
+
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-readpercent.png]]
 
 ## 100% Reads
 
