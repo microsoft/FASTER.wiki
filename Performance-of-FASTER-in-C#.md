@@ -74,7 +74,7 @@ The figure below shows the data from above, for 72 threads, with the percentage 
 
 # Results for the small dataset
 
-For completeness, we re-run the experiments with the smaller dataset (2.5 million keys). This dataset is very small (fitting in L3 cache or above), and does not stress the data structure as much, so the performance differences are expected to be less pronounced. Our open source benchmark initially set these parameters, which may have led people to test using this dataset by default.
+For completeness, we re-run the experiments with the smaller dataset (2.5 million keys). This dataset is very small (fitting in L3 cache or above), and does not stress the data structure as much, so the performance is generally better for both systems. Otherwise, the trends are similar.
 
 ## 0% Reads
 
