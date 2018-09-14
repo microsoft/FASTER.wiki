@@ -6,13 +6,15 @@ It is important to clarify at the outset that comparing FASTER to ConcurrentDict
 
 # Setup
 
-We use the project `/cs/benchmark/FASTER.benchmark.csproj` as the driver for experiments, so they are repeatable. We experiments with a _large dataset_ (250 million keys) and a _small dataset_ (2.5 million keys). The dataset size is selected using the constant `kUseSmallData`. Note that the small dataset fits in L3 cache or above, and therefore does not stress memory access.
+We use the project `/cs/benchmark/FASTER.benchmark.csproj` as the driver for experiments. We experiments with a _large dataset_ (250 million keys) and a _small dataset_ (2.5 million keys) that fits in L3 cache or above. The dataset size is selected using the constant `kUseSmallData`.
 
-We pre-load all keys into the system, and, over a 30 second period, issue a uniform random workload of reads and blind updates. We vary the percentage of reads as 0%, 50%, 90-99%, and 100%. Both keys and values are fixed size 8-byte long values so as to stress the data structure rather than memory bandwidth. Finally, this benchmark only deals with value types.
+This benchmark deals only with value types. We define two struct value types: `Key` and `Value`, each storing 8 bytes of data. We first pre-load all keys into the system, and then, over a 30 second period, we issue a uniform random workload mix of reads and blind updates. The small keys and values serve to stress the data structure rather than memory bandwidth. The uniform random workload incurs little contention on individual record access. See [here](https://www.microsoft.com/en-us/research/uploads/prod/2018/03/faster-sigmod18.pdf) for evaluations with larger values and/or a Zipf distribution, which show similar trends as the results in this article.
 
-Update: It appears that ConcurrentDictionary can better optimize for the case that the value is exactly of type `Int64`, but all our experiments have used a more general struct called `Value` that contains an `Int64` field, which the data structure cannot recognize and optimize for. We will update the wiki with results for such basic types, as well as for larger non-atomic values.
+With FASTER, we size the hybrid log such that the entire dataset fits in the mutable region of the log; thus, storage is not involved in this experiment. The benchmark project uses the FASTER implementation directly, instead of going through code-gen which would produce identical code.
 
-With FASTER, we size the hybrid log such that the entire dataset fits in the mutable region of the log, so that storage is not involved in this experiment. With ConcurrentDictionary, we define a custom key equality comparer (to avoid the expensive default object comparer) and size the data structure with concurrency level equal to number of threads used in the experiment. We set `<gcConcurrent enabled="true"/>` in `App.config`, without which update-intensive ConcurrentDictionary runs lead to long pauses during GC. For each dataset, we vary the percentage of reads. The benchmark project uses the FASTER implementation directly, instead of going through code-gen which would produce identical code. For each read percentage setting, we vary the number of threads from 1 to 72 to test throughput scalability. We spray threads evenly across the two NUMA sockets on our test machine. The machine specs are shown in the image below:
+With ConcurrentDictionary, we define a custom key equality comparer (to avoid the expensive default object comparer) and size the data structure with concurrency level equal to number of threads used in the experiment. We set `<gcConcurrent enabled="true"/>` in `App.config`, without which update-intensive runs lead to long pauses during GC.  We found that ConcurrentDictionary is [optimized](https://blogs.msdn.microsoft.com/pfxteam/2011/11/08/concurrentdictionary-performance-improvements-in-net-4-5/) for specific types such as `Int32` and `Int64`; we cover this case separately [below](#using-int64-with-concurrentdictionary).
+
+For each dataset, we vary the percentage of reads as 0%, 50%, 90-99%, and 100%. For each read percentage setting, we vary the number of threads from 1 to 72 to test throughput scalability. We spray threads evenly across the two NUMA sockets on our test machine. The machine specs are shown in the image below:
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/bechmark-machine-specs.png]]
 
@@ -31,6 +33,14 @@ FASTER.benchmark.exe -b 1 -t 2 -n 1 -r 0
 ...
 ```
 
+# Data Loading Time
+
+We use the large dataset and measure the throughput of the two systems during the initial data loading phase. Results are shown below.
+
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-loading.png]]
+
+As expected, with FASTER, there is first a slight drop as we move from one to two threads (the two threads are pinned on different sockets), and then loading throughput increases steadily until it hits the contention of allocation on the tail of the hybrid log. FASTER then retains a fairly stable data load throughput with increasing number of cores. ConcurrentDictionary get around 500K ops/sec for this workload. The 10-50X performance boost with FASTER is attributed to the avoidance of fine grained object allocations and the latch-free paged design of the index and record log.
+
 # Results for the large dataset
 
 ## 0% Reads (or 100% Updates)
@@ -41,7 +51,7 @@ Same graph in log scale:
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads-logscale.png]]
 
-FASTER uses paged allocation, latch-free data structures, and in-place updates (in the mutable region of the log), which combine to provide over two orders of magnitude better performance with linear scalability. Note that there isn't significant contention per key in this workload, because of its uniform nature (our paper covers the Zipf distribution). With 8-byte values, since record-level concurrency in the mutable region is handed off to the user in FASTER, we can avoid locking the value during a blind update. Note that in general, with ConcurrentDictionary, when we use all cores in the system, throughput drops slightly because additional cores that were previously being used for garbage collection are no longer available for free. FASTER does not incur GC (when you use value types), because of its paged design.
+FASTER uses paged record allocation, new cache-friendly latch-free data structures, and in-place updates (in the mutable region of the log), which combine to provide over two orders of magnitude better performance, with linear scalability. Record-level concurrency in the mutable region is handed off to users in FASTER; for 8-byte values, our user code does not take a lock during a blind update. Note that with ConcurrentDictionary, when we use all cores, throughput drops slightly because additional cores that were previously being used for garbage collection are no longer available for free. FASTER does not incur GC (when you use value types), because of its paged design.
 
 ## 50% Reads
 
@@ -73,10 +83,18 @@ The figure below shows the data from above, for 72 threads, with the percentage 
 [[https://github.com/Microsoft/FASTER/blob/master/img/big-readpercent.png]]
 
 
+## Using `Int64` with ConcurrentDictionary
+
+As mentioned earlier, ConcurrentDictionary specially optimizes for the case that the value is one of a few special types, such as `Int32` and `Int64`. The previous experiments used a black-box `Value` that does not meet these criteria. For completeness, we investigate this scenario by replacing both `Key` and `Value` with `Int64` for ConcurrentDictionary. The results are shown below. We see that in this case, the update scalability of ConcurrentDictionary is much better than before, as it performs in-place updates of nodes in hash bucket chains, with no GC involvement.
+
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads-int64cd.png]]
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-50reads-int64cd.png]]
+[[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads-int64cd.png]]
+
 
 # Results for the small dataset
 
-For completeness, we re-run the experiments with the smaller dataset (2.5 million keys). This dataset is very small (fitting in L3 cache or above), and does not stress the data structure as much, so the performance is generally better for both systems. Otherwise, the trends are similar.
+For completeness, we re-run the experiments with the smaller dataset (2.5 million keys). Since the data fits in the higher levels of cache, performance is generally better for both systems. Otherwise, the trends are similar.
 
 ## 0% Reads
 
@@ -90,10 +108,9 @@ For completeness, we re-run the experiments with the smaller dataset (2.5 millio
 
 [[https://github.com/Microsoft/FASTER/blob/master/img/small-100reads.png]]
 
-# Data Loading Time
 
-We use the large dataset and measure the throughput of the two systems during the initial data loading phase. Results are shown below.
+_Article Update Log_
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-loading.png]]
+9/14: Added info on using Int64 as value type with ConcurrentDictionary, text cleanup/re-org
 
-As expected, with FASTER, there is first a slight drop as we move from one to two threads (the two threads are pinned on different sockets), and then loading throughput increases steadily until it hits the contention of allocation on the tail of the hybrid log. FASTER then retains a fairly stable data load throughput with increasing number of cores. ConcurrentDictionary get around 500K ops/sec for this workload. The 10-50X performance boost with FASTER is attributed to the avoidance of fine grained object allocations and the latch-free paged design of the index and record log.
+9/13: Initial version of article
