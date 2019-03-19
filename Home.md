@@ -20,4 +20,6 @@ You can see what's added recently and is being planned in upcoming releases, in 
 
 (09/13/2018) [Performance of FASTER in C#](https://github.com/Microsoft/FASTER/wiki/Performance-of-FASTER-in-C%23)
 
+(09/07/2018) [C++ Code Formatting](https://github.com/Microsoft/FASTER/wiki/C---Code-Formatting)
+
 (09/07/2018) [Variable-length values in FASTER](https://github.com/Microsoft/FASTER/wiki/Variable-length-values)
