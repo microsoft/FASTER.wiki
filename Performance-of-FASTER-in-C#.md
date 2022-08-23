@@ -16,7 +16,7 @@ With ConcurrentDictionary, we define a custom key equality comparer (to avoid th
 
 For each dataset, we vary the percentage of reads as 0%, 50%, 90-99%, and 100%. For each read percentage setting, we vary the number of threads from 1 to 72 to test throughput scalability. We spray threads evenly across the two NUMA sockets on our test machine. The machine specs are shown in the image below:
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/bechmark-machine-specs.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/bechmark-machine-specs.png]]
 
 # Running the experiment
 
@@ -37,7 +37,7 @@ FASTER.benchmark.exe -b 1 -t 2 -n 1 -r 0
 
 We use the large dataset and measure the throughput of the two systems during the initial data loading phase. Results are shown below.
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-loading.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-loading.png]]
 
 As expected, with FASTER, there is first a slight drop as we move from one to two threads (the two threads are pinned on different sockets), and then loading throughput increases steadily until it hits the contention of allocation on the tail of the hybrid log. FASTER then retains a fairly stable data load throughput with increasing number of cores. ConcurrentDictionary get around 500K ops/sec for this workload. The 10-50X performance boost with FASTER is attributed to the avoidance of fine grained object allocations and the latch-free paged design of the index and record log.
 
@@ -45,21 +45,21 @@ As expected, with FASTER, there is first a slight drop as we move from one to tw
 
 ## 0% Reads (or 100% Updates)
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-0reads.png]]
 
 Same graph in log scale:
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads-logscale.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-0reads-logscale.png]]
 
 FASTER uses paged record allocation, new cache-friendly latch-free data structures, and in-place updates (in the mutable region of the log), which combine to provide over two orders of magnitude better performance, with linear scalability. Record-level concurrency in the mutable region is handed off to users in FASTER; for 8-byte values, our user code does not take a lock during a blind update. Note that with ConcurrentDictionary, when we use all cores, throughput drops slightly because additional cores that were previously being used for garbage collection are no longer available for free. FASTER does not incur GC (when you use value types), because of its paged design.
 
 ## 50% Reads
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-50reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-50reads.png]]
 
 Same graph in log scale:
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-50reads-logscale.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-50reads-logscale.png]]
 
 
 ## 90-99% Reads
@@ -68,11 +68,11 @@ Interestingly, we found that with 90% reads, at 72 threads, the performance of F
 
 ## 100% Reads
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-100reads.png]]
 
 Same graph in log scale:
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads-logscale.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-100reads-logscale.png]]
 
 For a read-only workload, you don't get any benefit from FASTER, which is expected: there are no concurrency bottlenecks in such a workload, and there are no writes to memory. Both systems are limited by the number of read cache misses and give similar performance. Note that some public evaluations have reported that FASTER is around 4 times better for a read-only workload: we attribute that result to the use of the default key equality comparer in those experiments, which used a more expensive object-based hash code and equality comparison. For a read-only workload, both systems are limited by the number of read cache misses and give very similar performance as expected.
 
@@ -80,16 +80,16 @@ For a read-only workload, you don't get any benefit from FASTER, which is expect
 
 The figure below shows the data from above, for 72 threads, with the percentage of reads on the x-axis. When a non-trivial fraction of updates are involved in your workload, FASTER provides orders-of-magnitude better performance. With very high read percentages above 90%, the performance of the two systems begins to converge as expected.
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-readpercent.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-readpercent.png]]
 
 
 ## Using `Int64` with ConcurrentDictionary
 
 As mentioned earlier, ConcurrentDictionary specially optimizes for the case that the value is one of a few special types, such as `Int32` and `Int64`. The previous experiments used a black-box `Value` that does not meet these criteria. For completeness, we investigate this scenario by replacing both `Key` and `Value` with `Int64` for ConcurrentDictionary. The results are shown below. We see that in this case, the update scalability of ConcurrentDictionary is much better than before, as it performs in-place updates of nodes in hash bucket chains, with no GC involvement.
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-0reads-int64cd.png]]
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-50reads-int64cd.png]]
-[[https://github.com/Microsoft/FASTER/blob/master/img/big-100reads-int64cd.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-0reads-int64cd.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-50reads-int64cd.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/big-100reads-int64cd.png]]
 
 
 # Results for the small dataset
@@ -98,15 +98,15 @@ For completeness, we re-run the experiments with the smaller dataset (2.5 millio
 
 ## 0% Reads
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/small-0reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/small-0reads.png]]
 
 ## 50% Reads
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/small-50reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/small-50reads.png]]
 
 ## 100% Reads
 
-[[https://github.com/Microsoft/FASTER/blob/master/img/small-100reads.png]]
+[[https://github.com/Microsoft/FASTER/blob/main/img/small-100reads.png]]
 
 
 _Article Update Log_
