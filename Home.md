@@ -9,7 +9,7 @@ C++ as well.
 
 ## As a contributor
 
-To contribute to FASTER, read the [Contributing Guidelines](https://github.com/Microsoft/FASTER/blob/master/CONTRIBUTING.md). We are accepting 
+To contribute to FASTER, read the [Contributing Guidelines](https://github.com/Microsoft/FASTER/blob/main/CONTRIBUTING.md). We are accepting 
 PRs from contributors with a signed [CLA](https://cla.opensource.microsoft.com/).
 
 ## Roadmap
